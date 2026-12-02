@@ -490,3 +490,30 @@ resource "terraform_data" "wait_for_k3s_nodes" {
     ]
   }
 }
+
+# ==========================================================
+# 9. EJECUTAR deploy-all.sh AUTOMÁTICAMENTE AL FINALIZAR
+# ==========================================================
+resource "terraform_data" "run_deploy_script" {
+  depends_on = [terraform_data.wait_for_k3s_nodes]
+
+  connection {
+    type        = "ssh"
+    host        = aws_instance.k3s_master.public_ip
+    user        = "ubuntu"
+    private_key = tls_private_key.llaves["master"].private_key_pem
+    timeout     = "30m"
+  }
+
+  provisioner "remote-exec" {
+    inline = [
+      "echo 'Clonando repositorio de despliegue...'",
+      "cd /home/ubuntu && git clone https://github.com/marioryvaleriano-art/Despliegue-marioryEC2.git || true",
+      "cd /home/ubuntu/Despliegue-marioryEC2",
+      "sed -i 's/\\r$//' ./deploy-all.sh ./deploy-observability.sh",
+      "chmod +x ./deploy-all.sh ./deploy-observability.sh",
+      "echo 'Iniciando despliegue automático con deploy-all.sh...'",
+      "bash ./deploy-all.sh ${aws_db_instance.sqlserver.endpoint} ${aws_instance.mongodb.private_ip}",
+    ]
+  }
+}
