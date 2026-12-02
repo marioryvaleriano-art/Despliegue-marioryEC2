@@ -17,7 +17,7 @@ spec:
         node-role: frontend-worker
       containers:
       - name: react-nginx
-        image: mariory/frontend-web
+        image: mariory/frontend-web:1.0
         ports:
         - containerPort: 80
         envFrom:

@@ -30,7 +30,7 @@ spec:
           command: ["sh", "-c", "until nc -z -w 3 $MONGO_HOST $MONGO_PORT; do echo 'Esperando MongoDB...'; sleep 3; done"]
       containers:
         - name: fastapi-backend-ba
-          image: mariory/backend-analitico
+          image: mariory/backend-analitico:1.0
           ports:
             - containerPort: 8000
           envFrom:
