@@ -454,23 +454,27 @@ resource "terraform_data" "wait_for_k3s_nodes" {
   }
 
   provisioner "remote-exec" {
-    inline = [<<-EOT
-      expected_nodes=${length(local.workers) + 1}
-      expected_roles="${join(" ", values(local.workers))}"
+    inline = [
+      "expected_nodes=${length(local.workers) + 1}",
+      "expected_roles='${join(" ", values(local.workers))}'",
+      "echo \"expected_nodes=$expected_nodes\"",
+      "echo \"expected_roles=$expected_roles\"",
+      "export expected_nodes expected_roles",
+      <<-SCRIPT
       for attempt in $(seq 1 60); do
         nodes="$(sudo /usr/local/bin/k3s kubectl get nodes --no-headers 2>/dev/null || true)"
         total="$(printf '%s\n' "$nodes" | awk 'NF { count++ } END { print count+0 }')"
         ready="$(printf '%s\n' "$nodes" | awk '$2 == "Ready" { count++ } END { print count+0 }')"
         missing_roles=""
         for role in $expected_roles; do
-          role_ready="$(sudo /usr/local/bin/k3s kubectl get nodes -l "node-role=$role" --no-headers 2>/dev/null | awk '$2 == "Ready" { count++ } END { print count+0 }')"
+          role_ready="$(sudo /usr/local/bin/k3s kubectl get nodes -l node-role=$role --no-headers 2>/dev/null | awk '$2 == "Ready" { count++ } END { print count+0 }')"
           if [ "$role_ready" -lt 1 ]; then
             missing_roles="$missing_roles $role"
           fi
         done
         if [ "$total" -eq "$expected_nodes" ] && [ "$ready" -eq "$expected_nodes" ] && [ -z "$missing_roles" ]; then
           echo "============================================================"
-          echo "[OK] Cluster K3s listo (${var.k3s_version}): $ready/$expected_nodes nodos conectados y Ready."
+          echo "[OK] Cluster K3s listo: $ready/$expected_nodes nodos conectados y Ready."
           echo "[OK] Roles verificados: $expected_roles"
           echo "============================================================"
           sudo /usr/local/bin/k3s kubectl get nodes -o wide --show-labels
@@ -480,9 +484,9 @@ resource "terraform_data" "wait_for_k3s_nodes" {
         sleep 10
       done
       sudo /usr/local/bin/k3s kubectl get nodes -o wide --show-labels
-      echo "ERROR: Tiempo agotado esperando $expected_nodes nodos Ready y roles:$missing_roles" >&2
+      echo "ERROR: Timeout esperando $expected_nodes nodos Ready y roles:$missing_roles" >&2
       exit 1
-    EOT
+      SCRIPT
     ]
   }
 }
