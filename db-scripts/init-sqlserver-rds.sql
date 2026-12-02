@@ -16,6 +16,9 @@ GO
 -- =====================================================
 -- TABLA: INVENTARIO (TRANSACCIONAL)
 -- =====================================================
+IF OBJECT_ID('dbo.inventario', 'U') IS NOT NULL
+    DROP TABLE dbo.inventario;
+
 CREATE TABLE inventario (
     id_inventario INT IDENTITY(1,1) NOT NULL,
     id_producto INT NOT NULL, -- Referencia lógica a MongoDB
@@ -32,6 +35,9 @@ GO
 -- =====================================================
 -- TABLA: VENTA (TRANSACCIÓN PRINCIPAL)
 -- =====================================================
+IF OBJECT_ID('dbo.venta', 'U') IS NOT NULL
+    DROP TABLE dbo.venta;
+
 CREATE TABLE venta (
     id_venta INT IDENTITY(1,1) NOT NULL,
     fecha_venta DATETIME2 NOT NULL DEFAULT GETDATE(),
@@ -54,6 +60,9 @@ GO
 -- =====================================================
 -- TABLA: DETALLE_VENTA
 -- =====================================================
+IF OBJECT_ID('dbo.detalle_venta', 'U') IS NOT NULL
+    DROP TABLE dbo.detalle_venta;
+
 CREATE TABLE detalle_venta (
     id_detalle_venta INT IDENTITY(1,1) NOT NULL,
     id_venta INT NOT NULL,
@@ -71,6 +80,9 @@ GO
 -- =====================================================
 -- TABLA: PROMOCION (CABECERA REDISEÑADA)
 -- =====================================================
+IF OBJECT_ID('dbo.promocion', 'U') IS NOT NULL
+    DROP TABLE dbo.promocion;
+
 CREATE TABLE promocion (
     id_promocion INT IDENTITY(1,1) NOT NULL,
     nombre VARCHAR(100) NOT NULL,
@@ -95,6 +107,9 @@ GO
 -- =====================================================
 -- TABLA: PROMOCION_PRODUCTO (RELACIÓN CON CANTIDAD)
 -- =====================================================
+IF OBJECT_ID('dbo.promocion_producto', 'U') IS NOT NULL
+    DROP TABLE dbo.promocion_producto;
+
 CREATE TABLE promocion_producto (
     id_promocion_producto INT IDENTITY(1,1) NOT NULL,
     id_promocion INT NOT NULL,
@@ -108,10 +123,12 @@ CREATE TABLE promocion_producto (
 GO
 
 -- =====================================================
--- INSERCIÓN DE DATOS TRANSACCIONALES
+-- INSERCIÓN DE DATOS TRANSACCIONALES (LIMPIOS, SIN DUPLICADOS)
 -- =====================================================
 
--- 1. INVENTARIO
+-- 1. INVENTARIO (Limpiar primero, luego insertar)
+DELETE FROM inventario;
+DBCC CHECKIDENT('inventario', RESEED, 0);
 INSERT INTO inventario (id_producto, id_almacen, stock_actual, stock_minimo) VALUES
 (1, 1, 50.00, 10.00), -- Pisco Quebranta
 (2, 1, 40.00, 10.00), -- Pisco Italia
@@ -120,21 +137,29 @@ INSERT INTO inventario (id_producto, id_almacen, stock_actual, stock_minimo) VAL
 (12, 1, 60.00, 15.00); -- Jarabe Goma
 GO
 
--- 2. VENTAS
+-- 2. VENTAS (Limpiar primero, luego insertar)
+DELETE FROM venta;
+DBCC CHECKIDENT('venta', RESEED, 0);
 INSERT INTO venta (tipo_documento, numero_documento, estado, total, referencia_transaccion, id_cliente, id_almacen, id_metodo_pago) VALUES
 ('Boleta', 'B001-0001', 'C', 60.00, 'YAPE-123', '1', 1, 2),
 ('Factura', 'F001-0001', 'C', 120.00, 'TRF-456', '5', 4, 5);
 GO
 
--- 3. DETALLE_VENTA
+-- 3. DETALLE_VENTA (Limpiar primero, luego insertar)
+DELETE FROM detalle_venta;
+DBCC CHECKIDENT('detalle_venta', RESEED, 0);
 INSERT INTO detalle_venta (id_venta, id_producto, cantidad, precio_unitario, descuento, subtotal) VALUES
 (1, 1, 2.00, 30.00, 0.00, 60.00), -- 2 Piscos Quebranta
 (2, 6, 1.00, 120.00, 0.00, 120.00); -- 1 Pisco Acholado Galón
 GO
 
 -- =====================================================
--- 4. PROMOCIONES (Aplicando el Rediseño)
+-- 4. PROMOCIONES (Limpiar primero, luego insertar)
 -- =====================================================
+
+DELETE FROM promocion_producto;
+DELETE FROM promocion;
+DBCC CHECKIDENT('promocion', RESEED, 0);
 
 -- Caso 1: Promoción por Porcentaje ('P')
 -- Ej: "Semana del Pisco: 15% de descuento en Piscos Peirano"
@@ -145,8 +170,11 @@ VALUES ('Semana del Pisco', '15% desc en Piscos seleccionados', '2026-07-01', '2
 -- Ej: "Pack Fiestas Patrias: Pisco + 2 Sangrías + 1 Jarabe por S/ 50.00"
 INSERT INTO promocion (nombre, descripcion, fecha_inicio, fecha_fin, tipo_promocion, descuento_porcentaje, monto_fijo_pack, estado)
 VALUES ('Pack Fiestas Patrias', 'Pisco + 2 Sangrías + Jarabe', '2026-07-15', '2026-07-30', 'K', NULL, 50.00, 1);
+GO
 
--- 5. PROMOCION_PRODUCTO (Vinculando lógica)
+-- 5. PROMOCION_PRODUCTO (Vinculando lógica - sin duplicados)
+DELETE FROM promocion_producto;
+DBCC CHECKIDENT('promocion_producto', RESEED, 0);
 
 -- Detalle de la Promo 1 (Porcentaje 'P'): Aplica a Piscos individuales
 INSERT INTO promocion_producto (id_promocion, id_producto, cantidad_requerida, aplica_descuento_adicional) VALUES
